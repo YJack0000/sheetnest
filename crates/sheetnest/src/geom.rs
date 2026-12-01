@@ -183,23 +183,37 @@ pub fn nfp(a: &[Pt], b: &[Pt]) -> Paths {
     Paths::new(filtered)
 }
 
-/// True if point p is strictly inside any ring of `paths` (boundary does
-/// NOT count as inside).
+/// True if point p is strictly inside the region described by `paths`
+/// (boundary does NOT count as inside).
+///
+/// The region is the NonZero fill of the oriented rings (outers positive,
+/// holes negative), matching how [`candidate_positions`] unions them. A
+/// point on a ring is on the region's boundary only if the fill actually
+/// changes across that ring: clipper's 0.01 mm grid occasionally emits a
+/// microscopic stray ring *inside* the solid region (measured: a 0.0005
+/// mm^2 sliver on the seam of a small circle's NFP inside a large circle),
+/// and its vertices must still read as forbidden, not as touching contact.
 pub fn point_strictly_inside(p: Pt, paths: &Paths) -> bool {
-    let mut inside = 0usize;
+    // Winding from rings that strictly contain p, plus the most negative
+    // winding change among the rings p lies on.
+    let mut winding: i32 = 0;
+    let mut on_drop: i32 = 0;
     for path in paths.iter() {
         if path.is_empty() {
             continue;
         }
+        // Orientation is only needed for rings that touch p; most don't.
+        let sign = || if path.signed_area() < 0.0 { -1 } else { 1 };
         match path.is_point_inside(Point::new(p.x, p.y)) {
-            PointInPolygonResult::IsOn => return false,
-            PointInPolygonResult::IsInside => inside += 1,
+            PointInPolygonResult::IsOn => on_drop += sign().min(0),
+            PointInPolygonResult::IsInside => winding += sign(),
             PointInPolygonResult::IsOutside => {}
         }
     }
-    // Even-odd containment: a point inside an NFP hole ring as well as the
-    // outer ring is NOT inside the region.
-    inside % 2 == 1
+    // On an outer ring with nothing else around it, winding is 0: boundary.
+    // On a hole ring inside its outer, winding 1 drops to 0: boundary.
+    // On a stray positive ring inside an outer, winding stays >= 1: inside.
+    winding > 0 && winding + on_drop > 0
 }
 
 /// Compute the candidate positions for placing an orbiting part:
@@ -481,6 +495,30 @@ mod tests {
         // B overlapping solid material => forbidden.
         assert!(point_strictly_inside(Pt::new(0.5, 0.5), &n));
         assert!(point_strictly_inside(Pt::new(8.5, 5.0), &n));
+    }
+
+    #[test]
+    fn stray_ring_inside_solid_region_is_still_forbidden() {
+        // Outer 20x20 solid region with a microscopic positive sliver ring
+        // inside it (the clipper artifact seen on circle-in-circle NFPs).
+        let mut paths = ring_to_paths(&square(-10.0, -10.0, 20.0, 20.0));
+        paths.push(ring_to_paths(&[
+            Pt::new(1.0, 1.0),
+            Pt::new(1.5, 1.01),
+            Pt::new(1.0, 1.02),
+        ]));
+        // The sliver's vertex is deep inside the region: forbidden.
+        assert!(point_strictly_inside(Pt::new(1.0, 1.0), &paths));
+        // The real outer boundary is still touching contact.
+        assert!(!point_strictly_inside(Pt::new(10.0, 0.0), &paths));
+        // A genuine hole's boundary is touching contact too.
+        let mut hole = square(-2.0, -2.0, 4.0, 4.0);
+        hole.reverse();
+        let mut holed = ring_to_paths(&square(-10.0, -10.0, 20.0, 20.0));
+        holed.push(ring_to_paths(&hole));
+        assert!(!point_strictly_inside(Pt::new(2.0, 0.0), &holed));
+        assert!(!point_strictly_inside(Pt::new(0.0, 0.0), &holed));
+        assert!(point_strictly_inside(Pt::new(5.0, 0.0), &holed));
     }
 
     // ---- candidate_positions -----------------------------------------

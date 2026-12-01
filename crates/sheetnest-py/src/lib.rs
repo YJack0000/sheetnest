@@ -57,6 +57,7 @@ fn stop_reason_str(r: StopReason) -> &'static str {
     match r {
         StopReason::TimeLimit => "time_limit",
         StopReason::Stale => "stale",
+        StopReason::MaxGenerations => "max_generations",
         StopReason::Cancelled => "cancelled",
         StopReason::Empty => "empty",
     }
@@ -442,6 +443,7 @@ impl PyNestConfig {
         population = None,
         mutation_rate = None,
         stale_generations = None,
+        max_generations = None,
         seed = None,
         tabs = None,
     ))]
@@ -459,6 +461,7 @@ impl PyNestConfig {
         population: Option<usize>,
         mutation_rate: Option<f64>,
         stale_generations: Option<u32>,
+        max_generations: Option<u32>,
         seed: Option<u64>,
         tabs: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<PyNestConfig> {
@@ -498,6 +501,9 @@ impl PyNestConfig {
         }
         if let Some(v) = stale_generations {
             inner.stale_generations = v;
+        }
+        if max_generations.is_some() {
+            inner.max_generations = max_generations;
         }
         if seed.is_some() {
             inner.seed = seed;
@@ -633,6 +639,16 @@ impl PyNestConfig {
     }
 
     #[getter]
+    fn max_generations(&self) -> Option<u32> {
+        self.inner.max_generations
+    }
+
+    #[setter]
+    fn set_max_generations(&mut self, v: Option<u32>) {
+        self.inner.max_generations = v;
+    }
+
+    #[getter]
     fn rotation_mode(&self) -> &'static str {
         rotation_mode_str(self.inner.rotation_mode)
     }
@@ -670,7 +686,7 @@ impl PyNestConfig {
         let c = &self.inner;
         format!(
             "NestConfig(sheet_width={}, sheet_height={}, auto_width={}, spacing={}, margin={}, \
-             rotation_mode={:?}, time_limit_ms={}, population={}, stale_generations={}, seed={})",
+             rotation_mode={:?}, time_limit_ms={}, population={}, stale_generations={}, max_generations={}, seed={})",
             c.sheet_width,
             c.sheet_height,
             if c.auto_width { "True" } else { "False" },
@@ -680,6 +696,10 @@ impl PyNestConfig {
             c.time_limit_ms,
             c.population,
             c.stale_generations,
+            match c.max_generations {
+                Some(m) => m.to_string(),
+                None => "None".to_string(),
+            },
             match c.seed {
                 Some(s) => s.to_string(),
                 None => "None".to_string(),

@@ -220,3 +220,35 @@ test("a freed Part is rejected rather than read", () => {
   p.free();
   assert.throws(() => nest([p]), TypeError);
 });
+
+test("maxGenerations caps the run without a clock and is reproducible", () => {
+  const run = () =>
+    nest([rect("a", 30, 20, 6), rect("b", 25, 25, 6)], {
+      sheetWidth: 200,
+      sheetHeight: 200,
+      seed: 5,
+      population: 6,
+      staleGenerations: 10_000,
+      maxGenerations: 7,
+    });
+  const a = run();
+  const b = run();
+  assert.equal(a.stats.stopReason, "max_generations");
+  assert.equal(a.stats.generations, 7);
+  assert.equal(a.stats.placed, 12);
+  assert.deepEqual(
+    a.placements.map((p) => [p.dx, p.dy, p.rotationDeg]),
+    b.placements.map((p) => [p.dx, p.dy, p.rotationDeg]),
+  );
+});
+
+test("small circles inside large ones do not trip the overlap guard", () => {
+  const circ = (r, n = 48) =>
+    Array.from({ length: n }, (_, k) => [r + r * Math.cos((2 * Math.PI * k) / n), r + r * Math.sin((2 * Math.PI * k) / n)]);
+  const solution = nest([Part.fromPolygon("a", 10, circ(26)), Part.fromPolygon("b", 10, circ(38))], {
+    seed: 1,
+    staleGenerations: 20,
+    maxGenerations: 200,
+  });
+  assert.equal(solution.stats.placed, 20);
+});

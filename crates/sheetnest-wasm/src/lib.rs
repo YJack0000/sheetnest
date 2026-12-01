@@ -310,6 +310,7 @@ const CONFIG_KEYS: &[&str] = &[
     "population",
     "mutationRate",
     "staleGenerations",
+    "maxGenerations",
     "seed",
     "tabs",
 ];

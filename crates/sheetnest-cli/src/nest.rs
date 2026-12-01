@@ -123,6 +123,7 @@ fn stop_reason_text(r: StopReason) -> &'static str {
     match r {
         StopReason::TimeLimit => "hit the time limit",
         StopReason::Stale => "stopped improving",
+        StopReason::MaxGenerations => "hit the generation cap",
         StopReason::Cancelled => "cancelled",
         StopReason::Empty => "nothing to place",
     }

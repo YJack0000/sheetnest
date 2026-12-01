@@ -173,6 +173,7 @@ def test_config_from_dict_accepts_camel_case() -> None:
         "rotationMode": "free",
         "timeLimitMs": 1234,
         "staleGenerations": 11,
+        "maxGenerations": 9,
         "seed": 3,
         "tabs": {"enabled": True, "maxSpacing": 120.0},
     }
@@ -183,6 +184,7 @@ def test_config_from_dict_accepts_camel_case() -> None:
     assert cfg.rotation_mode == "free"
     assert cfg.time_limit_ms == 1234
     assert cfg.stale_generations == 11
+    assert cfg.max_generations == 9
     assert cfg.seed == 3
     assert cfg.tabs.enabled is True
     assert cfg.tabs.max_spacing == 120.0
@@ -389,3 +391,15 @@ def test_module_surface() -> None:
     assert isinstance(sheetnest.__version__, str)
     for name in sheetnest.__all__:
         assert hasattr(sheetnest, name)
+
+
+def test_max_generations_caps_the_run_reproducibly() -> None:
+    cfg = NestConfig(seed=5, stale_generations=10_000, max_generations=4, time_limit_ms=60_000)
+    a = nest(fixture_parts(), cfg)
+    b = nest(fixture_parts(), cfg)
+    assert a.stats.stop_reason == "max_generations"
+    assert a.stats.generations == 4
+    assert [(p.dx, p.dy, p.rotation_deg) for p in a.placements] == [
+        (p.dx, p.dy, p.rotation_deg) for p in b.placements
+    ]
+    assert NestConfig().max_generations is None
