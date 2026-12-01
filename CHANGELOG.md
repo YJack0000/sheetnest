@@ -28,6 +28,11 @@ All notable changes to this project are documented here. The format follows
   entropy, so the core builds for wasm32 without a `getrandom` backend.
 
 ### Fixed
+- Memory leak in the placement loop: every NFP containment check leaked a
+  copy of the ring on the C++ side (clipper2 0.6's `Path::signed_area` never
+  frees its temporary). Native RSS and WebAssembly linear memory grew by tens
+  of MB per generation; both are now flat regardless of the generation count.
+  Ring areas are computed in Rust, and `clippy.toml` bans the leaking method.
 - Overlapping placements when a small round part fits inside a large one
   ("nesting engine bug: N overlapping placement pair(s)"). Clipper's 0.01 mm
   grid can leave a microscopic stray ring inside a no-fit polygon, and its
