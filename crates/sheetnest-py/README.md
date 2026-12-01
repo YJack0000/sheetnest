@@ -59,7 +59,7 @@ A placement means: rotate the part's local geometry by `rotation_deg` about the
 origin, then translate by `(dx, dy)`. Part geometry is normalized so the outer
 bounding box's min corner sits at `(0, 0)`.
 
-`stop_reason` is one of `"time_limit"`, `"stale"`, `"cancelled"`, `"empty"`.
+`stop_reason` is one of `"time_limit"`, `"stale"`, `"max_generations"`, `"cancelled"`, `"empty"`.
 
 ### Config fields
 
@@ -77,6 +77,7 @@ bounding box's min corner sits at `(0, 0)`.
 | `population` | `15` | GA population size. |
 | `mutation_rate` | `0.10` | Per-gene mutation probability, 0.0–1.0. |
 | `stale_generations` | `600` | Generations without improvement before giving up early. Raising it trades latency for layout quality. |
+| `max_generations` | `None` | Stop after exactly this many generations. Clock-free, so a seeded run is reproducible on any machine. `None` means no cap. |
 | `seed` | `None` | RNG seed. See determinism below. |
 | `tabs` | disabled | Micro-joints; a `TabConfig` or a dict. |
 
@@ -92,10 +93,12 @@ from the defaults; `to_dict` always emits snake_case, as does
 ### Determinism
 
 With a `seed`, the same input produces the same layout **whenever the run ends
-on `stale_generations` rather than on the wall clock** — a time-based stop cuts
-the search at a machine-dependent generation. For reproducible output, set a
-seed and a `stale_generations` low enough that the run finishes well inside
-`time_limit_ms`, then check `solution.stats.stop_reason == "stale"`.
+on `stale_generations` or `max_generations` rather than on the wall clock** — a
+time-based stop cuts the search at a machine-dependent generation. For
+reproducible output, set a seed and a `max_generations` (or a
+`stale_generations`) low enough that the run finishes well inside
+`time_limit_ms`, then check that `solution.stats.stop_reason` is
+`"max_generations"` or `"stale"`.
 
 ## GIL, threads, and Ctrl-C
 

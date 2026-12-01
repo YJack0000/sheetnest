@@ -106,9 +106,10 @@ without these, which is what the wasm build uses.
 | `curve_tolerance`   | 0.25         | max chord error when linearizing curves for the nesting math, mm |
 | `time_limit_ms`     | 20000        | hard stop                                                        |
 | `stale_generations` | 600          | stop early after this many generations without improvement       |
+| `max_generations`   | none         | stop after exactly this many generations (clock-free, reproducible) |
 | `population`        | 15           | GA population size                                               |
 | `mutation_rate`     | 0.10         | per-gene mutation probability                                    |
-| `seed`              | none         | RNG seed; makes stale-terminated runs reproducible               |
+| `seed`              | none         | RNG seed; makes stale- or max-generations-terminated runs reproducible |
 | `tabs`              | disabled     | micro-joint settings: width 0.3, spacing 250, corner clearance 3 |
 
 `NestConfig` (de)serializes with serde as camelCase JSON, so the same

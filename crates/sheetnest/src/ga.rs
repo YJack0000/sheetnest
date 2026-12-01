@@ -22,8 +22,9 @@
 //!   random seed), so a seeded run that ends on `stale_generations` is
 //!   reproducible.
 //! - Termination: cfg.time_limit_ms elapsed, cfg.stale_generations
-//!   consecutive generations without fitness improvement, or the caller's
-//!   `should_stop` hook. Always returns the best individual seen.
+//!   consecutive generations without fitness improvement, cfg.max_generations
+//!   generations evaluated, or the caller's `should_stop` hook. Always
+//!   returns the best individual seen.
 //!
 //! Progress: `Hooks::on_progress` is called once per generation from the
 //! calling thread. The utilization reported is measured against the stock
@@ -398,6 +399,10 @@ pub fn run_nest(parts: &[Part], cfg: &NestConfig, hooks: Hooks) -> anyhow::Resul
 
         if hooks.should_stop.as_ref().is_some_and(|f| f()) {
             stop_reason = StopReason::Cancelled;
+            break;
+        }
+        if cfg.max_generations.is_some_and(|m| generations >= m) {
+            stop_reason = StopReason::MaxGenerations;
             break;
         }
         if elapsed >= cfg.time_limit_ms {
@@ -900,5 +905,39 @@ mod tests {
                 .unwrap_or_else(|e| panic!("r={ra}/{rb} qty={q}: {e}"));
             assert_eq!(sol.stats.placed, 2 * q as usize);
         }
+    }
+
+    /// `max_generations` stops the GA after exactly that many generations,
+    /// regardless of the clock, and a seeded run is then reproducible.
+    #[test]
+    fn max_generations_caps_the_run_reproducibly() {
+        let parts = vec![rect_part("a", 30.0, 20.0, 6), rect_part("b", 25.0, 25.0, 6)];
+        let cfg = NestConfig {
+            sheet_width: 200.0,
+            sheet_height: 200.0,
+            time_limit_ms: 60_000,
+            stale_generations: 10_000,
+            max_generations: Some(7),
+            population: 6,
+            seed: Some(5),
+            ..NestConfig::default()
+        };
+        let a = run_nest(&parts, &cfg, Hooks::default()).unwrap();
+        let b = run_nest(&parts, &cfg, Hooks::default()).unwrap();
+        assert_eq!(a.stats.stop_reason, StopReason::MaxGenerations);
+        assert_eq!(a.stats.generations, 7);
+        assert_eq!(a.stats.placed, 12);
+        assert_eq!(a.placements.len(), b.placements.len());
+        for (x, y) in a.placements.iter().zip(&b.placements) {
+            assert_eq!((x.dx, x.dy, x.rotation_deg), (y.dx, y.dy, y.rotation_deg));
+        }
+        // Some(0) still evaluates the initial population once.
+        let zero = NestConfig {
+            max_generations: Some(0),
+            ..cfg
+        };
+        let z = run_nest(&parts, &zero, Hooks::default()).unwrap();
+        assert_eq!(z.stats.generations, 1);
+        assert_eq!(z.stats.stop_reason, StopReason::MaxGenerations);
     }
 }

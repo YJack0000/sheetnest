@@ -529,6 +529,15 @@ pub struct NestConfig {
     /// stop cuts the search at a machine-dependent generation). `None`
     /// draws a fresh seed per run.
     pub seed: Option<u64>,
+    /// Hard cap on GA generations; `None` (the default) means no cap.
+    ///
+    /// Unlike `time_limit_ms` this does not depend on a clock, so a seeded
+    /// run that ends here is reproducible on any machine. It is also the
+    /// only budget that works where the clock does not advance during a
+    /// call (Cloudflare Workers freezes `Date.now()` while a request runs,
+    /// so a wall-clock limit there never fires). `Some(0)` behaves like
+    /// `Some(1)`: the initial population is always evaluated.
+    pub max_generations: Option<u32>,
     pub tabs: TabConfig,
 }
 
@@ -548,6 +557,7 @@ impl Default for NestConfig {
             mutation_rate: 0.10,
             stale_generations: 600,
             seed: None,
+            max_generations: None,
             tabs: TabConfig::default(),
         }
     }
@@ -575,6 +585,8 @@ pub enum StopReason {
     TimeLimit,
     /// `stale_generations` passed without improvement.
     Stale,
+    /// `max_generations` generations were evaluated.
+    MaxGenerations,
     /// The caller's `should_stop` hook returned true.
     Cancelled,
     /// There was nothing to place.
@@ -725,6 +737,9 @@ mod tests {
         let partial: NestConfig = serde_json::from_str(r#"{"sheetWidth": 1000}"#).unwrap();
         assert_eq!(partial.sheet_width, 1000.0);
         assert_eq!(partial.stale_generations, 600);
+        assert_eq!(partial.max_generations, None);
+        let capped: NestConfig = serde_json::from_str(r#"{"maxGenerations": 40}"#).unwrap();
+        assert_eq!(capped.max_generations, Some(40));
         assert_eq!(partial.seed, None);
     }
 }

@@ -18,7 +18,7 @@ __all__ = [
 
 Point = Tuple[float, float]
 RotationMode = str  # "orthogonal" | "free"
-StopReason = str  # "time_limit" | "stale" | "cancelled" | "empty"
+StopReason = str  # "time_limit" | "stale" | "max_generations" | "cancelled" | "empty"
 
 class Part:
     """One part to nest: an outer contour plus zero or more holes."""
@@ -95,6 +95,7 @@ class NestConfig:
         population: Optional[int] = None,
         mutation_rate: Optional[float] = None,
         stale_generations: Optional[int] = None,
+        max_generations: Optional[int] = None,
         seed: Optional[int] = None,
         tabs: Union[TabConfig, Mapping[str, Any], None] = None,
     ) -> None: ...
@@ -110,6 +111,7 @@ class NestConfig:
     population: int
     mutation_rate: float
     stale_generations: int
+    max_generations: Optional[int]
     seed: Optional[int]
     tabs: TabConfig
     @staticmethod

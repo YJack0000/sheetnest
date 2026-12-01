@@ -88,6 +88,12 @@ pub struct NestOpts {
     #[arg(long, value_name = "N")]
     pub stale_generations: Option<u32>,
 
+    /// Stop after exactly this many rounds, whatever the clock says. With
+    /// `--seed` this makes the layout reproducible on any machine. Default:
+    /// no cap.
+    #[arg(long, value_name = "N")]
+    pub max_generations: Option<u32>,
+
     /// Fix the random seed so the same job produces the same layout twice.
     /// Only bites when the run ends on `--stale-generations`; a run that hits
     /// the clock stops at a machine-dependent point.
@@ -160,6 +166,9 @@ impl NestOpts {
         }
         if let Some(v) = self.stale_generations {
             cfg.stale_generations = v;
+        }
+        if let Some(v) = self.max_generations {
+            cfg.max_generations = Some(v);
         }
         if let Some(v) = self.seed {
             cfg.seed = Some(v);

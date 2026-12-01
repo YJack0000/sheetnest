@@ -66,7 +66,8 @@ pub use model::{
 /// Nest `parts` onto sheets described by `cfg`.
 ///
 /// Returns the best layout found within `cfg.time_limit_ms`, or earlier if
-/// `cfg.stale_generations` pass without improvement or `hooks.should_stop`
+/// `cfg.stale_generations` pass without improvement, `cfg.max_generations`
+/// generations have run, or `hooks.should_stop`
 /// asks for it. Parts that cannot fit on an empty sheet are left out and
 /// reported in `warnings`. An error means the input was unusable, not that
 /// the layout is poor.

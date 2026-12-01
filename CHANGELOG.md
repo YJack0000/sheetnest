@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
 - `NestSolution::sheet_width` / `sheet_height` and `render_config`, so
   renderers draw auto-width results at the width actually reached.
 - Cargo features `dxf`, `svg`, `parallel`.
+- `NestConfig::max_generations` (`maxGenerations`, `--max-generations`): a
+  clock-free generation cap with `StopReason::MaxGenerations`, for
+  reproducible runs and runtimes whose clock is frozen during a call.
 - `sheetnest-cli` (`sheetnest nest | validate | bench`).
 - Python package `sheetnest` (PyO3, abi3 wheels) with GIL release, progress
   and cancellation hooks, Ctrl-C support.

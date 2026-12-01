@@ -134,7 +134,7 @@ An exception thrown from the callback stops the run and propagates out of
 
 `stats` is `{ stopReason, sheetsUsed, usedWidth, utilization, stripUtilization,
 generations, elapsedMs, placed, total }`. `stopReason` is `"time_limit"`,
-`"stale"`, `"cancelled"` or `"empty"`. `usedWidth` — the stock actually
+`"stale"`, `"max_generations"`, `"cancelled"` or `"empty"`. `usedWidth` — the stock actually
 consumed along X — is what the optimizer minimizes and the honest headline
 number; `utilization` is an area ratio that moves for reasons the optimizer
 does not care about.
@@ -162,7 +162,8 @@ than a silent default.
 | `population` | `15` | GA population size. |
 | `mutationRate` | `0.10` | 0.0 – 1.0. |
 | `staleGenerations` | `600` | Give up early after this many generations without improvement. Lower is faster and worse; this is a product call, not a tuning constant. |
-| `seed` | *(random)* | Seed the GA. With a seed, the same input gives the same layout **whenever the run ends on `staleGenerations`** — a wall-clock stop cuts the search at a machine-dependent generation, so pair `seed` with a `staleGenerations` the run can actually reach. |
+| `maxGenerations` | *(no cap)* | Stop after exactly this many generations. Needs no clock, so it works where `Date.now()` is frozen during a call (Cloudflare Workers, where `timeLimitMs` never fires), and a seeded run that ends here is reproducible. |
+| `seed` | *(random)* | Seed the GA. With a seed, the same input gives the same layout **whenever the run ends on `staleGenerations` or `maxGenerations`** — a wall-clock stop cuts the search at a machine-dependent generation, so pair `seed` with a generation budget the run can actually reach. |
 | `tabs.enabled` | `false` | Leave micro-joints so cut parts do not tip into the head. |
 | `tabs.width` | `0.3` | Gap width left uncut, mm. |
 | `tabs.maxSpacing` | `250` | Max perimeter distance between adjacent tabs, mm. |
@@ -183,7 +184,10 @@ than a silent default.
   thousands of instances at a fine `curveTolerance` will feel it long before
   that. The no-fit-polygon cache is the bulk of it.
 - **Determinism** holds for a given build and `seed` only when the run ends on
-  `staleGenerations`; see the config table.
+  `staleGenerations` or `maxGenerations`; see the config table.
+- **Frozen clocks.** Cloudflare Workers does not advance the clock while a
+  request computes, so `timeLimitMs` never fires there. Budget with
+  `maxGenerations` instead.
 
 ## License
 
