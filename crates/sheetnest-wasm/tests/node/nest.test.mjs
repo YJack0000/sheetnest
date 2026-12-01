@@ -220,3 +220,13 @@ test("a freed Part is rejected rather than read", () => {
   p.free();
   assert.throws(() => nest([p]), TypeError);
 });
+
+test("small circles inside large ones do not trip the overlap guard", () => {
+  const circ = (r, n = 48) =>
+    Array.from({ length: n }, (_, k) => [r + r * Math.cos((2 * Math.PI * k) / n), r + r * Math.sin((2 * Math.PI * k) / n)]);
+  const solution = nest([Part.fromPolygon("a", 10, circ(26)), Part.fromPolygon("b", 10, circ(38))], {
+    seed: 1,
+    staleGenerations: 20,
+  });
+  assert.equal(solution.stats.placed, 20);
+});

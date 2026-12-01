@@ -867,4 +867,38 @@ mod tests {
         assert_eq!(sol.stats.generations, 3);
         assert_eq!(sol.stats.placed, 12);
     }
+
+    fn circle_part(name: &str, r: f64, n: usize, qty: u32) -> Part {
+        let pts: Vec<Pt> = (0..n)
+            .map(|k| {
+                let a = 2.0 * std::f64::consts::PI * k as f64 / n as f64;
+                Pt::new(r + r * a.cos(), r + r * a.sin())
+            })
+            .collect();
+        Part::from_polygon(name, qty, &pts, &[]).unwrap()
+    }
+
+    /// Regression: two 48-gon circles,
+    /// r=26 and r=38, ten of each on the default sheet, used to trip the
+    /// overlap guard with "8 overlapping placement pair(s)".
+    #[test]
+    fn mixed_circles_do_not_overlap() {
+        for (ra, rb, q) in [
+            (26.0, 38.0, 10),
+            (26.0, 38.0, 3),
+            (20.0, 30.0, 2),
+            (26.0, 38.0, 1),
+        ] {
+            let parts = vec![circle_part("a", ra, 48, q), circle_part("b", rb, 48, q)];
+            let cfg = NestConfig {
+                seed: Some(1),
+                time_limit_ms: 60_000,
+                stale_generations: 20,
+                ..NestConfig::default()
+            };
+            let sol = run_nest(&parts, &cfg, Hooks::default())
+                .unwrap_or_else(|e| panic!("r={ra}/{rb} qty={q}: {e}"));
+            assert_eq!(sol.stats.placed, 2 * q as usize);
+        }
+    }
 }

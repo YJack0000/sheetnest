@@ -23,3 +23,10 @@ All notable changes to this project are documented here. The format follows
 - npm package `sheetnest` (wasm-bindgen; Node and browser via `exports`).
 - The unseeded RNG seed comes from the clock and a counter instead of OS
   entropy, so the core builds for wasm32 without a `getrandom` backend.
+
+### Fixed
+- Overlapping placements when a small round part fits inside a large one
+  ("nesting engine bug: N overlapping placement pair(s)"). Clipper's 0.01 mm
+  grid can leave a microscopic stray ring inside a no-fit polygon, and its
+  vertices passed as touching contact. Point-in-NFP now tests the NonZero
+  region, so a ring inside solid area no longer opens a gap.
