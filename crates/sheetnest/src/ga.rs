@@ -899,6 +899,10 @@ mod tests {
                 seed: Some(1),
                 time_limit_ms: 60_000,
                 stale_generations: 20,
+                // The overlap shows up in the first generations; a cap keeps
+                // this test cheap so it does not starve timing-sensitive
+                // tests running alongside it.
+                max_generations: Some(3),
                 ..NestConfig::default()
             };
             let sol = run_nest(&parts, &cfg, Hooks::default())

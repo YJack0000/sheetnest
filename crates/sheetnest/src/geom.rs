@@ -202,10 +202,11 @@ pub fn point_strictly_inside(p: Pt, paths: &Paths) -> bool {
         if path.is_empty() {
             continue;
         }
-        let sign = if path.signed_area() < 0.0 { -1 } else { 1 };
+        // Orientation is only needed for rings that touch p; most don't.
+        let sign = || if path.signed_area() < 0.0 { -1 } else { 1 };
         match path.is_point_inside(Point::new(p.x, p.y)) {
-            PointInPolygonResult::IsOn => on_drop += sign.min(0),
-            PointInPolygonResult::IsInside => winding += sign,
+            PointInPolygonResult::IsOn => on_drop += sign().min(0),
+            PointInPolygonResult::IsInside => winding += sign(),
             PointInPolygonResult::IsOutside => {}
         }
     }
