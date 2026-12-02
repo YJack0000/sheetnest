@@ -176,6 +176,39 @@ fn repeated_drawings_get_distinct_part_names() {
 }
 
 #[test]
+fn lock_rotation_keeps_a_drawing_at_zero_degrees() {
+    let strip = fixture("strip.dxf");
+    let disc = fixture("disc.dxf");
+    let strip_q = format!("{strip}:3");
+    let disc_q = format!("{disc}:3");
+    let mut args: Vec<&str> = vec![
+        "nest",
+        &strip_q,
+        &disc_q,
+        "--json",
+        "--rotation",
+        "free",
+        "--lock-rotation",
+        &strip,
+    ];
+    args.extend(FAST);
+    let value: serde_json::Value = serde_json::from_str(&run_ok(&args)).expect("JSON on stdout");
+    let placements = value["placements"].as_array().unwrap();
+    let strips: Vec<_> = placements
+        .iter()
+        .filter(|p| p["partName"].as_str().unwrap().starts_with("strip"))
+        .collect();
+    assert_eq!(strips.len(), 3, "{value}");
+    for p in strips {
+        assert_eq!(p["rotationDeg"].as_f64(), Some(0.0), "{p}");
+    }
+
+    // A path that is not on the job list is a mistake, not a no-op.
+    let out = run(&["nest", &disc, "--json", "--lock-rotation", "nope.dxf"]);
+    assert!(!out.status.success());
+}
+
+#[test]
 fn bench_reports_the_whole_folder() {
     let dir = fixtures().to_string_lossy().into_owned();
     let mut args: Vec<&str> = vec!["bench", &dir, "2"];

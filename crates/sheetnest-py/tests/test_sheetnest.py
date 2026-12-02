@@ -403,3 +403,24 @@ def test_max_generations_caps_the_run_reproducibly() -> None:
         (p.dx, p.dy, p.rotation_deg) for p in b.placements
     ]
     assert NestConfig().max_generations is None
+
+
+def test_allow_rotation_locks_part_at_zero() -> None:
+    bar = [(0, 0), (100, 0), (100, 10), (0, 10)]
+    cfg = NestConfig(
+        sheet_width=45, sheet_height=120, spacing=0.5, margin=1, seed=7, max_generations=5
+    )
+
+    free = Part.from_polygon("bar", 2, bar)
+    assert free.allow_rotation is True
+    assert nest([free], cfg).stats.placed == 2
+
+    locked = Part.from_polygon("bar", 2, bar, allow_rotation=False)
+    assert locked.allow_rotation is False
+    assert "allow_rotation=False" in repr(locked)
+    sol = nest([locked], cfg)
+    assert sol.stats.placed == 0
+    assert sol.stats.total == 2
+
+    free.allow_rotation = False
+    assert nest([free], cfg).stats.placed == 0

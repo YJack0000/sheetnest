@@ -20,7 +20,8 @@ little waste as possible, and hand the cutter a DXF it can use as-is.
   best practice: on straight edges, away from corners, evenly spaced,
   skipped on small holes.
 - **Rotation modes.** Orthogonal (0/90/180/270) for grained material, or
-  free rotation in a configurable step.
+  free rotation in a configurable step. Individual parts can be locked at 0°
+  (`Part::with_allow_rotation(false)`) while the rest of the job rotates.
 - **Reproducible and cancellable.** Seed the run, watch progress per
   generation, stop early and keep the best layout so far.
 
@@ -125,7 +126,8 @@ sheetnest bench fixtures/ 3       # nest every DXF in a directory, print metrics
 ```
 
 Every `NestConfig` field has a flag (`--auto-width`, `--spacing`, `--rotation free`,
-`--seed`, ...); `--config settings.json` loads a camelCase config file and flags
+`--seed`, ...); `--lock-rotation bracket.dxf` keeps one drawing at 0°;
+`--config settings.json` loads a camelCase config file and flags
 override it; `--json` prints the full solution. See
 [crates/sheetnest-cli](crates/sheetnest-cli/README.md).
 

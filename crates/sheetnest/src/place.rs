@@ -60,6 +60,8 @@ pub struct PreppedPart {
     pub inflated: Vec<Pt>,
     pub gross_area: f64,
     pub net_area: f64,
+    /// From [`Part::allow_rotation`]: when false, decode only tries 0°.
+    pub allow_rotation: bool,
 }
 
 /// Hard cap on ring vertices used for NFP math. The Minkowski sweep is
@@ -98,6 +100,7 @@ pub fn prep_parts(parts: &[Part], cfg: &NestConfig) -> Vec<PreppedPart> {
                 inflated,
                 gross_area: p.gross_area,
                 net_area: p.net_area,
+                allow_rotation: p.allow_rotation,
             }
         })
         .collect()
@@ -150,7 +153,8 @@ struct OnSheet {
 /// Greedy per instance, in gene order:
 /// - try the gene's rotation first; if the part cannot fit anywhere with
 ///   it, fall back to trying the other allowed rotations before declaring
-///   the instance unplaceable on this sheet;
+///   the instance unplaceable on this sheet (parts with
+///   `allow_rotation == false` only ever try 0°);
 /// - valid positions come from geom::candidate_positions(ifp_rect,
 ///   translated NFPs of everything already on the current sheet);
 /// - among candidates pick the lexicographic min of
@@ -181,11 +185,17 @@ pub fn decode(
         let pi = instance_part[gene.instance];
         let part = &parts[pi];
         // Gene's rotation first, then the remaining allowed rotations in
-        // listed order.
-        let gr = gene.rotation.min(rotations.len().saturating_sub(1));
-        let rot_order: Vec<usize> = std::iter::once(gr)
-            .chain((0..rotations.len()).filter(|&k| k != gr))
-            .collect();
+        // listed order. A rotation-locked part only ever tries index 0,
+        // which is 0° in every rotation mode; if that does not fit, the
+        // instance is unplaceable rather than silently rotated.
+        let rot_order: Vec<usize> = if part.allow_rotation {
+            let gr = gene.rotation.min(rotations.len().saturating_sub(1));
+            std::iter::once(gr)
+                .chain((0..rotations.len()).filter(|&k| k != gr))
+                .collect()
+        } else {
+            vec![0]
+        };
 
         // (sheet index, rotation index, dx, dy, world_maxx)
         let mut chosen: Option<(usize, usize, f64, f64, f64)> = None;
@@ -354,6 +364,7 @@ mod tests {
             outer_poly,
             gross_area: w * h,
             net_area: w * h,
+            allow_rotation: true,
         }
     }
 
@@ -520,6 +531,32 @@ mod tests {
         let res = decode(&genes(1), &prepped, &instance_part, &c, &cache);
         assert_eq!(res.placed.len(), 1);
         assert!((res.placed[0].rotation_deg - 90.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn locked_part_ignores_gene_rotation_and_never_falls_back() {
+        // A locked part whose gene asks for 90 degrees is still placed at 0.
+        let c = cfg(200.0, 200.0, 0.5, 1.0);
+        let mut part = rect_part(0, 50.0, 10.0, 1);
+        part.allow_rotation = false;
+        let prepped = prep_parts(&[part], &c);
+        let cache = NfpCache::new();
+        let g = [Gene {
+            instance: 0,
+            rotation: 1,
+        }];
+        let res = decode(&g, &prepped, &[0], &c, &cache);
+        assert_eq!(res.placed.len(), 1);
+        assert_eq!(res.placed[0].rotation_deg, 0.0);
+
+        // A locked bar that only fits rotated is unplaceable.
+        let c = cfg(45.0, 120.0, 0.5, 1.0);
+        let mut bar = rect_part(0, 100.0, 10.0, 1);
+        bar.allow_rotation = false;
+        let prepped = prep_parts(&[bar], &c);
+        let res = decode(&genes(1), &prepped, &[0], &c, &cache);
+        assert!(res.placed.is_empty());
+        assert_eq!(res.unplaceable, vec![0]);
     }
 
     #[test]

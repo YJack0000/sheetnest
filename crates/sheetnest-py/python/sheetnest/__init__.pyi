@@ -29,6 +29,8 @@ class Part:
         quantity: int,
         outer: Sequence[Point],
         holes: Sequence[Sequence[Point]] = ...,
+        *,
+        allow_rotation: bool = True,
     ) -> "Part":
         """Build a part from plain vertex rings. Raises ValueError if degenerate."""
 
@@ -43,6 +45,8 @@ class Part:
 
     name: str
     quantity: int
+    allow_rotation: bool
+    """False places every instance at 0 degrees only, whatever rotation_mode is."""
     @property
     def gross_area(self) -> float: ...
     @property

@@ -326,9 +326,22 @@ pub struct Part {
     pub gross_area: f64,
     /// outer area minus hole areas (for utilization stats).
     pub net_area: f64,
+    /// Whether the optimizer may rotate this part. `true` (the default)
+    /// lets every instance use any angle from
+    /// [`NestConfig::allowed_rotations`]; `false` places every instance at
+    /// 0° only, whatever `rotation_mode` the job uses (e.g. for grain
+    /// direction or a printed face). A locked part that does not fit the
+    /// sheet at 0° is reported unplaceable; it is never rotated to fit.
+    pub allow_rotation: bool,
 }
 
 impl Part {
+    /// Set [`Part::allow_rotation`]; `false` locks every instance at 0°.
+    pub fn with_allow_rotation(mut self, allow: bool) -> Part {
+        self.allow_rotation = allow;
+        self
+    }
+
     /// Build a part from exact contours and normalize it: the outer loop is
     /// made CCW and holes CW, everything is translated so the outer bbox min
     /// corner sits at (0,0), and the cached polyline/areas are computed at
@@ -387,6 +400,7 @@ impl Part {
             outer_poly,
             gross_area,
             net_area: (gross_area - hole_area).max(0.0),
+            allow_rotation: true,
         })
     }
 
@@ -564,7 +578,9 @@ impl Default for NestConfig {
 }
 
 impl NestConfig {
-    /// The rotation angles the optimizer may choose from.
+    /// The rotation angles the optimizer may choose from. Index 0 is always
+    /// 0°, which is the only angle a part with `allow_rotation == false`
+    /// is placed at.
     pub fn allowed_rotations(&self) -> Vec<f64> {
         match self.rotation_mode {
             RotationMode::Orthogonal => vec![0.0, 90.0, 180.0, 270.0],

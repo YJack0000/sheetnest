@@ -204,6 +204,25 @@ impl Part {
         });
     }
 
+    /// Whether the optimizer may rotate this part (default `true`). Set
+    /// `false` to place every instance at 0° only, whatever `rotationMode`
+    /// the job uses; a locked part that only fits rotated is left out of
+    /// `placements` (counted in `stats.total` but not `stats.placed`, with a
+    /// warning) instead of being turned.
+    #[wasm_bindgen(getter, js_name = allowRotation)]
+    pub fn allow_rotation(&self) -> bool {
+        self.with(|p| p.allow_rotation)
+    }
+
+    #[wasm_bindgen(setter, js_name = allowRotation)]
+    pub fn set_allow_rotation(&mut self, allow: bool) {
+        PARTS.with(|m| {
+            if let Some(p) = m.borrow_mut().get_mut(&self.id) {
+                p.allow_rotation = allow;
+            }
+        });
+    }
+
     /// Area enclosed by the outer contour, mm².
     #[wasm_bindgen(getter, js_name = grossArea)]
     pub fn gross_area(&self) -> f64 {

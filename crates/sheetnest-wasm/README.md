@@ -104,6 +104,7 @@ served next to it.
 | `Part.fromDxf(bytes, name, quantity?, curveTolerance?)` | Parse a DXF. Returns `{ parts: Part[], warnings: string[] }`. `quantity` defaults to `1`, `curveTolerance` (max chord error in mm when linearizing splines) to `0.25`. |
 | `part.name` | Part name, from the DXF layer or the name you passed. |
 | `part.quantity` | How many to place. Writable. |
+| `part.allowRotation` | `true` by default. Set `false` to place every copy at 0° only, whatever `rotationMode` is; a locked part that only fits rotated is left unplaced (with a warning). Writable. |
 | `part.grossArea` / `part.netArea` | Outer area, and outer minus holes, mm². |
 | `part.bbox` | `{ width, height }` of the unrotated part, mm. |
 | `part.free()` | Release the geometry. Optional — the engine's finalizer does it — but explicit is cheaper. |

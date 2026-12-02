@@ -20,6 +20,13 @@ All notable changes to this project are documented here. The format follows
 - `NestConfig::max_generations` (`maxGenerations`, `--max-generations`): a
   clock-free generation cap with `StopReason::MaxGenerations`, for
   reproducible runs and runtimes whose clock is frozen during a call.
+- Per-part rotation lock: `Part::allow_rotation` (default `true`) and
+  `Part::with_allow_rotation`. A locked part is placed at 0° only while the
+  rest of the job keeps `rotation_mode`; if it does not fit at 0° it is
+  reported unplaceable rather than rotated. Exposed as `part.allowRotation`
+  (wasm), `Part.allow_rotation` / `from_polygon(..., allow_rotation=False)`
+  (Python) and `--lock-rotation FILE` (CLI). `Part` gains a public field, so
+  code building `Part` with a struct literal must set it.
 - `sheetnest-cli` (`sheetnest nest | validate | bench`).
 - Python package `sheetnest` (PyO3, abi3 wheels) with GIL release, progress
   and cancellation hooks, Ctrl-C support.

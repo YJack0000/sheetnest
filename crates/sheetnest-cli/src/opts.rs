@@ -240,6 +240,8 @@ pub fn parse_sheet(s: &str) -> Result<(f64, f64), String> {
 pub struct PartSpec {
     pub path: PathBuf,
     pub quantity: u32,
+    /// False when the drawing was named in `--lock-rotation`.
+    pub allow_rotation: bool,
 }
 
 /// Parse `bracket.dxf` or `bracket.dxf:12`.
@@ -263,11 +265,13 @@ pub fn parse_part_spec(s: &str) -> Result<PartSpec, String> {
         return Ok(PartSpec {
             path: PathBuf::from(path),
             quantity,
+            allow_rotation: true,
         });
     }
     Ok(PartSpec {
         path: PathBuf::from(s),
         quantity: 1,
+        allow_rotation: true,
     })
 }
 
@@ -299,7 +303,12 @@ pub fn load_parts(specs: &[PartSpec], curve_tol: f64) -> Result<(Vec<Part>, Vec<
                 spec.path.display()
             );
         }
-        parts.extend(parsed.parts);
+        parts.extend(
+            parsed
+                .parts
+                .into_iter()
+                .map(|p| p.with_allow_rotation(spec.allow_rotation)),
+        );
         warnings.extend(parsed.warnings);
     }
 
@@ -323,7 +332,11 @@ pub fn load_dir_specs(dir: &Path, quantity: u32) -> Result<Vec<PartSpec>> {
     }
     Ok(files
         .into_iter()
-        .map(|path| PartSpec { path, quantity })
+        .map(|path| PartSpec {
+            path,
+            quantity,
+            allow_rotation: true,
+        })
         .collect())
 }
 

@@ -38,6 +38,12 @@ pub struct NestArgs {
     #[arg(short, long)]
     pub quiet: bool,
 
+    /// Never rotate this drawing: every copy is cut at 0°, whatever
+    /// `--rotation` says (grain direction, a printed face). Give the path as
+    /// it appears in the job list, without `:QTY`; repeat for more drawings.
+    #[arg(long, value_name = "FILE")]
+    pub lock_rotation: Vec<PathBuf>,
+
     #[command(flatten)]
     pub opts: NestOpts,
 }
@@ -48,7 +54,21 @@ pub fn run(args: NestArgs) -> Result<()> {
     }
 
     let cfg = args.opts.to_config()?;
-    let (parts, read_warnings) = load_parts(&args.files, cfg.curve_tolerance)?;
+    let mut files = args.files.clone();
+    for locked in &args.lock_rotation {
+        let mut hit = false;
+        for spec in files.iter_mut().filter(|s| &s.path == locked) {
+            spec.allow_rotation = false;
+            hit = true;
+        }
+        if !hit {
+            bail!(
+                "--lock-rotation {}: not one of the drawings to nest",
+                locked.display()
+            );
+        }
+    }
+    let (parts, read_warnings) = load_parts(&files, cfg.curve_tolerance)?;
 
     let progress = !args.quiet && !args.json;
     if progress {

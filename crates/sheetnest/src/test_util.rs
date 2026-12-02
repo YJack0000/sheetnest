@@ -75,6 +75,7 @@ pub(crate) fn mk_part(name: &str, outer: Contour, holes: Vec<Contour>) -> Part {
         outer_poly: poly,
         gross_area: gross,
         net_area: net,
+        allow_rotation: true,
     }
 }
 

@@ -145,13 +145,14 @@ fn ox_crossover(p1: &[Gene], p2: &[Gene], n_instances: usize, rng: &mut StdRng) 
 
 /// Per-gene mutation: swap with the next gene with probability `rate`;
 /// independently re-roll the rotation index with the same probability.
-fn mutate(genes: &mut [Gene], rate: f64, n_rot: usize, rng: &mut StdRng) {
+/// Instances whose `rot_locked[instance]` is true keep rotation 0.
+fn mutate(genes: &mut [Gene], rate: f64, n_rot: usize, rot_locked: &[bool], rng: &mut StdRng) {
     let n = genes.len();
     for k in 0..n {
         if k + 1 < n && rng.random_bool(rate) {
             genes.swap(k, k + 1);
         }
-        if rng.random_bool(rate) {
+        if rng.random_bool(rate) && !rot_locked[genes[k].instance] {
             genes[k].rotation = rng.random_range(0..n_rot);
         }
     }
@@ -313,6 +314,13 @@ pub fn run_nest(parts: &[Part], cfg: &NestConfig, hooks: Hooks) -> anyhow::Resul
 
     let rotations = cfg.allowed_rotations();
     let n_rot = rotations.len();
+    // Per instance: true when its part is rotation-locked. Locked genes stay
+    // at rotation index 0 (0°) so the population never carries rotations
+    // decode would ignore.
+    let rot_locked: Vec<bool> = instance_part
+        .iter()
+        .map(|&pi| !prepped[pi].allow_rotation)
+        .collect();
     let cache = NfpCache::new();
     let seed = cfg.seed.unwrap_or_else(entropy_seed);
     let mut rng = StdRng::seed_from_u64(seed);
@@ -343,7 +351,11 @@ pub fn run_nest(parts: &[Part], cfg: &NestConfig, hooks: Hooks) -> anyhow::Resul
             idx.into_iter()
                 .map(|i| Gene {
                     instance: i,
-                    rotation: rng.random_range(0..n_rot),
+                    rotation: if rot_locked[i] {
+                        0
+                    } else {
+                        rng.random_range(0..n_rot)
+                    },
                 })
                 .collect(),
         );
@@ -429,7 +441,7 @@ pub fn run_nest(parts: &[Part], cfg: &NestConfig, hooks: Hooks) -> anyhow::Resul
             let p1 = tournament(&population, &fits, &mut rng);
             let p2 = tournament(&population, &fits, &mut rng);
             let mut child = ox_crossover(p1, p2, total, &mut rng);
-            mutate(&mut child, mutation_rate, n_rot, &mut rng);
+            mutate(&mut child, mutation_rate, n_rot, &rot_locked, &mut rng);
             next.push(child);
         }
         population = next;
@@ -742,6 +754,89 @@ mod tests {
                 (r - 90.0).abs() < 1e-9,
                 "expected a 90/270 rotation, got {}",
                 p.rotation_deg
+            );
+        }
+    }
+
+    #[test]
+    fn rotation_locked_bar_is_unplaceable_when_only_rotated_fits() {
+        // Same bars as above: they only fit the 45-wide sheet at 90/270.
+        let cfg = NestConfig {
+            sheet_width: 45.0,
+            sheet_height: 120.0,
+            spacing: 0.5,
+            margin: 1.0,
+            rotation_mode: RotationMode::Orthogonal,
+            max_generations: Some(5),
+            population: 6,
+            seed: Some(7),
+            ..NestConfig::default()
+        };
+        let free = vec![rect_part("bar", 100.0, 10.0, 2)];
+        let sol = run_nest(&free, &cfg, Hooks::default()).unwrap();
+        assert_eq!(sol.stats.placed, 2, "unlocked bars rotate to fit");
+
+        let locked = vec![rect_part("bar", 100.0, 10.0, 2).with_allow_rotation(false)];
+        let sol = run_nest(&locked, &cfg, Hooks::default()).unwrap();
+        assert_eq!(
+            sol.stats.placed, 0,
+            "a locked bar must never be rotated to fit"
+        );
+        assert_eq!(sol.stats.total, 2);
+        assert!(sol.placements.is_empty());
+        assert!(
+            sol.warnings
+                .iter()
+                .any(|w| w.contains("could not be placed")),
+            "expected an unplaceable warning, got {:?}",
+            sol.warnings
+        );
+    }
+
+    #[test]
+    fn rotation_locked_parts_stay_at_zero_in_mixed_jobs() {
+        // Tall 20x90 sheets fit both ways on a 200x200 sheet, so the GA is
+        // free to rotate the unlocked ones; the locked ones must all stay at
+        // 0 degrees. The unlocked 150x10 bars only fit a 120-wide sheet when
+        // rotated, which proves the unlocked part still rotates.
+        for mode in [RotationMode::Orthogonal, RotationMode::Free] {
+            let parts = vec![
+                rect_part("locked", 30.0, 15.0, 6).with_allow_rotation(false),
+                rect_part("free_bar", 150.0, 10.0, 3),
+                rect_part("locked_tall", 20.0, 90.0, 2).with_allow_rotation(false),
+                rect_part("free_small", 25.0, 12.0, 6),
+            ];
+            let cfg = NestConfig {
+                sheet_width: 120.0,
+                sheet_height: 200.0,
+                spacing: 1.0,
+                margin: 2.0,
+                rotation_mode: mode,
+                rotation_step_deg: 30.0,
+                max_generations: Some(15),
+                population: 10,
+                // high mutation so rotation genes get re-rolled a lot
+                mutation_rate: 0.5,
+                seed: Some(42),
+                ..NestConfig::default()
+            };
+            let sol = run_nest(&parts, &cfg, Hooks::default()).unwrap();
+            assert_eq!(sol.stats.placed, sol.stats.total, "{mode:?}: all placed");
+            for p in &sol.placements {
+                if !parts[p.part_id].allow_rotation {
+                    assert_eq!(
+                        p.rotation_deg, 0.0,
+                        "{mode:?}: locked part {} placed at {}",
+                        p.part_name, p.rotation_deg
+                    );
+                }
+            }
+            assert!(
+                sol.placements
+                    .iter()
+                    .filter(|p| p.part_name == "free_bar")
+                    .all(|p| p.rotation_deg != 0.0 && p.rotation_deg != 180.0),
+                "{mode:?}: unlocked bars must rotate to fit"
             );
         }
     }

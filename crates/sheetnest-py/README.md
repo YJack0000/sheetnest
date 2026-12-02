@@ -46,7 +46,8 @@ Path("nested.svg").write_text(solution.to_svg_all())
 
 | Object | What it is |
 | --- | --- |
-| `Part.from_polygon(name, quantity, outer, holes=[])` | A part from plain vertex rings. Either winding order, closing vertex optional. |
+| `Part.from_polygon(name, quantity, outer, holes=[], *, allow_rotation=True)` | A part from plain vertex rings. Either winding order, closing vertex optional. |
+| `part.allow_rotation` | `True` by default. `False` places every copy at 0° only, whatever `rotation_mode` is; a locked part that only fits rotated is left unplaced. Writable. |
 | `Part.from_dxf(data, name, quantity=1, curve_tolerance=0.25)` | `(parts, warnings)` from the bytes of a DXF file. |
 | `NestConfig(**kwargs)` / `.from_dict(d)` / `.to_dict()` | Run settings; see the table below. |
 | `nest(parts, config=None, *, on_progress=None, should_stop=None)` | Runs the optimizer, returns a `Solution`. |
