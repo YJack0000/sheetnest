@@ -93,6 +93,35 @@ test("nest places four rectangles and is deterministic under a seed", () => {
   assert.equal(second.stats.utilization, first.stats.utilization);
 });
 
+test("allowRotation locks a part at 0 degrees", () => {
+  const bar = rect("bar", 100, 10, 2);
+  assert.equal(bar.allowRotation, true);
+  const cfg = { sheetWidth: 45, sheetHeight: 120, spacing: 0.5, margin: 1, seed: 7, maxGenerations: 5 };
+
+  // Unlocked, the bars only fit by turning 90 degrees.
+  const turned = nest([bar], cfg);
+  assert.equal(turned.stats.placed, 2);
+
+  bar.allowRotation = false;
+  assert.equal(bar.allowRotation, false);
+  const locked = nest([bar], cfg);
+  assert.equal(locked.stats.placed, 0);
+  assert.equal(locked.stats.total, 2);
+  assert.equal(locked.placements.length, 0);
+  assert.ok(locked.warnings.length > 0);
+
+  // Mixed job: locked parts stay at 0, the rest may rotate.
+  const small = rect("small", 30, 15, 4);
+  small.allowRotation = false;
+  const free = rect("free_bar", 100, 10, 2);
+  const mixed = nest([small, free], { ...cfg, sheetWidth: 80, sheetHeight: 200, rotationMode: "free", rotationStepDeg: 45 });
+  assert.equal(mixed.stats.placed, 6);
+  for (const p of mixed.placements) {
+    if (p.partName === "small") assert.equal(p.rotationDeg, 0);
+    else assert.notEqual(p.rotationDeg % 180, 0);
+  }
+});
+
 test("Part handles stay usable after nest", () => {
   const parts = [rect("keep", 100, 50, 2)];
   const solution = nest(parts, { sheetWidth: 500, sheetHeight: 300, seed: 1, staleGenerations: 20 });

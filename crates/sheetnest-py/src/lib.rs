@@ -177,21 +177,25 @@ impl PyPart {
     /// Build a part from plain vertex rings (straight edges only).
     ///
     /// Rings may be given in either winding order, with or without a repeated
-    /// closing vertex. Raises ``ValueError`` on a degenerate ring.
+    /// closing vertex. ``allow_rotation=False`` locks the part at 0° (see
+    /// :attr:`Part.allow_rotation`). Raises ``ValueError`` on a degenerate ring.
     #[staticmethod]
-    #[pyo3(signature = (name, quantity, outer, holes = Vec::new()))]
+    #[pyo3(signature = (name, quantity, outer, holes = Vec::new(), *, allow_rotation = true))]
     fn from_polygon(
         name: &str,
         quantity: u32,
         outer: Vec<(f64, f64)>,
         holes: Vec<Vec<(f64, f64)>>,
+        allow_rotation: bool,
     ) -> PyResult<PyPart> {
         let outer: Vec<Pt> = outer.into_iter().map(|(x, y)| Pt::new(x, y)).collect();
         let holes: Vec<Vec<Pt>> = holes
             .into_iter()
             .map(|h| h.into_iter().map(|(x, y)| Pt::new(x, y)).collect())
             .collect();
-        let inner = Part::from_polygon(name, quantity, &outer, &holes).map_err(value_err)?;
+        let inner = Part::from_polygon(name, quantity, &outer, &holes)
+            .map_err(value_err)?
+            .with_allow_rotation(allow_rotation);
         Ok(PyPart { inner })
     }
 
@@ -239,6 +243,19 @@ impl PyPart {
         self.inner.quantity = quantity;
     }
 
+    /// Whether the optimizer may rotate this part (default ``True``).
+    /// ``False`` places every instance at 0° only, whatever ``rotation_mode``
+    /// the job uses; a locked part that only fits rotated is left unplaced.
+    #[getter]
+    fn allow_rotation(&self) -> bool {
+        self.inner.allow_rotation
+    }
+
+    #[setter]
+    fn set_allow_rotation(&mut self, allow: bool) {
+        self.inner.allow_rotation = allow;
+    }
+
     /// Area of the outer contour, mm².
     #[getter]
     fn gross_area(&self) -> f64 {
@@ -267,8 +284,17 @@ impl PyPart {
     fn __repr__(&self) -> String {
         let (w, h) = self.bbox();
         format!(
-            "Part(name={:?}, quantity={}, bbox=({:.3}, {:.3}), net_area={:.3})",
-            self.inner.name, self.inner.quantity, w, h, self.inner.net_area
+            "Part(name={:?}, quantity={}, bbox=({:.3}, {:.3}), net_area={:.3}, allow_rotation={})",
+            self.inner.name,
+            self.inner.quantity,
+            w,
+            h,
+            self.inner.net_area,
+            if self.inner.allow_rotation {
+                "True"
+            } else {
+                "False"
+            }
         )
     }
 }

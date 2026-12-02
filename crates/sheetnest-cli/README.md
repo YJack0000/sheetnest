@@ -57,6 +57,15 @@ far along the strip as it likes and tells you where to cut. Only the height in
 sheetnest nest parts.dxf:40 --auto-width --sheet 1829x1250 -o coil.dxf
 ```
 
+Free rotation for everything except a grained or printed part, which stays at
+0° (`--lock-rotation` takes the path as written in the job list, without
+`:QTY`, and can be repeated). A locked drawing that only fits rotated is
+reported as not placed rather than turned:
+
+```sh
+sheetnest nest bracket.dxf:12 panel.dxf:4 --rotation free --lock-rotation panel.dxf -o job.dxf
+```
+
 Same layout twice, for a repeat job or a regression test:
 
 ```sh
