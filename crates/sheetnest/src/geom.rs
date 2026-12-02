@@ -34,6 +34,29 @@ pub fn ring_to_paths(ring: &[Pt]) -> Paths {
     Paths::from(ring_to_tuples(ring))
 }
 
+/// Signed area of a clipper2 ring in mm^2 (positive = counter-clockwise),
+/// computed in Rust.
+///
+/// Use this instead of `Path::signed_area`: clipper2 0.6 copies the path into
+/// a C++ object for that call and never frees it, so each call leaks the
+/// whole ring. In the GA hot loop that added up to tens of MB per generation
+/// (and in WebAssembly the linear memory never shrinks back). `clippy.toml`
+/// bans the clipper2 method so it cannot creep back in.
+pub fn path_signed_area(path: &Path) -> f64 {
+    let n = path.len();
+    if n < 3 {
+        return 0.0;
+    }
+    let pts = path.iter().as_slice();
+    let mut prev = pts[n - 1];
+    let mut a = 0.0;
+    for &p in pts {
+        a += prev.x() * p.y() - p.x() * prev.y();
+        prev = p;
+    }
+    a / 2.0
+}
+
 /// Convert clipper2 `Paths` back into rings.
 pub fn paths_to_rings(paths: &Paths) -> Vec<Vec<Pt>> {
     paths
@@ -70,7 +93,7 @@ pub fn inflate_ring(ring: &[Pt], delta: f64) -> Vec<Pt> {
     let mut best_area = f64::NEG_INFINITY;
     let mut best: Vec<Pt> = Vec::new();
     for path in inflated.iter() {
-        let area = path.signed_area().abs();
+        let area = path_signed_area(path).abs();
         if area > best_area {
             best_area = area;
             best = path.iter().map(|p| Pt::new(p.x(), p.y())).collect();
@@ -98,7 +121,7 @@ pub fn simplify_ring(ring: &[Pt], eps: f64) -> Vec<Pt> {
     let mut best: Vec<Pt> = Vec::new();
     let mut best_area = f64::NEG_INFINITY;
     for path in simplified.iter() {
-        let area = path.signed_area().abs();
+        let area = path_signed_area(path).abs();
         if area > best_area {
             best_area = area;
             best = path.iter().map(|p| Pt::new(p.x(), p.y())).collect();
@@ -203,7 +226,7 @@ pub fn point_strictly_inside(p: Pt, paths: &Paths) -> bool {
             continue;
         }
         // Orientation is only needed for rings that touch p; most don't.
-        let sign = || if path.signed_area() < 0.0 { -1 } else { 1 };
+        let sign = || if path_signed_area(path) < 0.0 { -1 } else { 1 };
         match path.is_point_inside(Point::new(p.x, p.y)) {
             PointInPolygonResult::IsOn => on_drop += sign().min(0),
             PointInPolygonResult::IsInside => winding += sign(),
@@ -583,6 +606,20 @@ mod tests {
         // Half overlap sanity.
         let shifted = square(0.5, 0.0, 1.0, 1.0);
         assert_close(overlap_area(&a, &shifted), 0.5, 1e-6);
+    }
+
+    // ---- path_signed_area ---------------------------------------------
+    #[test]
+    fn path_signed_area_matches_ring_signed_area_and_its_sign() {
+        let ccw = square(0.0, 0.0, 10.0, 4.0);
+        let path = ring_to_paths(&ccw).iter().next().unwrap().clone();
+        assert_close(path_signed_area(&path), ring_signed_area(&ccw), 1e-9);
+        assert_close(path_signed_area(&path), 40.0, 1e-9);
+        let mut cw = ccw.clone();
+        cw.reverse();
+        let path = ring_to_paths(&cw).iter().next().unwrap().clone();
+        assert_close(path_signed_area(&path), -40.0, 1e-9);
+        assert_eq!(path_signed_area(&Path::new(vec![])), 0.0);
     }
 
     // ---- inflate_ring -------------------------------------------------
